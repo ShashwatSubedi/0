@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AQI Forecast Predictor - Auto Weather</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .forecast-card {
+            transition: all 0.3s ease;
+        }
+        .forecast-card:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        .weather-emoji {
+            font-size: 2rem;
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .chart-container {
+            position: relative;
+            height: 350px;
+        }
+        .mode-toggle {
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+
+    <div class="w-full max-w-7xl mx-auto space-y-6">
+        <!-- Header -->
+        <div class="bg-white shadow-2xl rounded-2xl p-8 text-center">
+            <h1 class="text-5xl font-extrabold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+                🌍 Smart AQI Forecast System
+            </h1>
+            <p class="text-gray-600 text-lg">Automatic weather detection or manual input</p>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-6">
+            
+            <!-- Input Form -->
+            <div class="bg-white shadow-xl rounded-2xl p-6 lg:col-span-1">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    ⚙️ Prediction Settings
+                </h2>
+                
+                <!-- Mode Toggle -->
+                <div class="bg-gradient-to-r from-blue-50 to-purple-50 p-4 rounded-xl border-2 border-blue-200 mb-4">
+                    <label class="block text-sm font-bold text-blue-800 mb-3">Input Mode</label>
+                    <div class="flex gap-2">
+                        <button id="mode-auto" onclick="setMode('auto')" 
+                                class="mode-toggle flex-1 py-3 px-4 bg-blue-600 text-white font-bold rounded-lg shadow-md">
+                            📍 Auto (Zip Code)
+                        </button>
+                        <button id="mode-manual" onclick="setMode('manual')" 
+                                class="mode-toggle flex-1 py-3 px-4 bg-gray-200 text-gray-700 font-bold rounded-lg">
+                            ⌨️ Manual Input
+                        </button>
+                    </div>
+                </div>
+
+                <form id="predict-form" class="space-y-4">
+                    
+                    <!-- Forecast Hours Selection -->
+                    <div class="bg-gradient-to-r from-purple-50 to-blue-50 p-4 rounded-lg border-2 border-purple-200">
+                        <label class="block text-sm font-bold text-purple-800 mb-2">
+                            🕐 Forecast Duration
+                        </label>
+                        <select id="forecast_hours" name="forecast_hours" required
+                                class="w-full rounded-lg border-2 border-purple-300 p-3 text-lg font-semibold text-purple-900 focus:border-purple-500 focus:ring-2 focus:ring-purple-200">
+                            <option value="1">1 Hour</option>
+                            <option value="2">2 Hours</option>
+                            <option value="4">4 Hours</option>
+                            <option value="6">6 Hours</option>
+                            <option value="12">12 Hours</option>
+                            <option value="18">18 Hours</option>
+                            <option value="24" selected>24 Hours</option>
+                            <option value="48">48 Hours</option>
+                        </select>
+                    </div>
+
+                    <!-- AUTO MODE: Zip Code Input -->
+                    <div id="auto-inputs">
+                        <div>
+                            <label for="zip_code" class="block text-sm font-semibold text-gray-700 mb-1">
+                                📍 Zip Code
+                            </label>
+                            <input type="text" id="zip_code" name="zip_code" placeholder="e.g., 37201"
+                                   pattern="[0-9]{5}" maxlength="5"
+                                   class="w-full rounded-lg border-2 border-gray-300 p-3 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 text-lg font-semibold">
+                            <p class="text-xs text-gray-500 mt-1">Enter your 5-digit US zip code for automatic weather detection</p>
+                        </div>
+
+                        <!-- Fetch Weather Button -->
+                        <button type="button" id="fetch-weather-btn"
+                                class="w-full py-3 px-4 bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition duration-300 shadow-md">
+                            🔍 Fetch Current Conditions
+                        </button>
+
+                        <!-- Current Conditions Display -->
+                        <div id="fetched-conditions" class="hidden bg-blue-50 p-4 rounded-lg border-2 border-blue-200">
+                            <h3 class="text-sm font-bold text-blue-800 mb-2">📊 Current Conditions</h3>
+                            <div class="space-y-1 text-sm">
+                                <p><span class="font-semibold">AQI:</span> <span id="display-aqi">--</span></p>
+                                <p><span class="font-semibold">Temperature:</span> <span id="display-temp">--</span>°F</p>
+                                <p><span class="font-semibold">Humidity:</span> <span id="display-humidity">--</span>%</p>
+                                <p><span class="font-semibold">Wind:</span> <span id="display-wind">--</span> mph</p>
+                                <p><span class="font-semibold">Pressure:</span> <span id="display-pressure">--</span> inHg</p>
+                                <p><span class="font-semibold">Clouds:</span> <span id="display-clouds">--</span>%</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MANUAL MODE: Weather Inputs -->
+                    <div id="manual-inputs" class="hidden">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1">Current AQI</label>
+                            <input type="number" id="aqi_lagged" value="50" min="0" max="500"
+                                   class="w-full rounded-lg border-2 border-gray-300 p-2.5">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Temperature (°F)</label>
+                                <input type="number" id="temperature" value="75" step="0.1"
+                                       class="w-full rounded-lg border-2 border-gray-300 p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Humidity (%)</label>
+                                <input type="number" id="humidity" value="60" min="0" max="100"
+                                       class="w-full rounded-lg border-2 border-gray-300 p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Wind Speed (mph)</label>
+                                <input type="number" id="wind_speed" value="5" step="0.1"
+                                       class="w-full rounded-lg border-2 border-gray-300 p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Pressure (inHg)</label>
+                                <input type="number" id="pressure" value="30.0" step="0.01"
+                                       class="w-full rounded-lg border-2 border-gray-300 p-2 text-sm">
+                            </div>
+                            <div class="col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Cloud Cover (%)</label>
+                                <input type="number" id="cloud_cover" value="40" min="0" max="100"
+                                       class="w-full rounded-lg border-2 border-gray-300 p-2 text-sm">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="submit"
+                            class="w-full py-4 px-6 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold rounded-xl hover:from-blue-700 hover:to-purple-700 transition duration-300 shadow-lg text-lg">
+                        🚀 Generate Forecast
+                    </button>
+                </form>
+
+                <!-- Summary Stats -->
+                <div id="summary-stats" class="hidden mt-6 space-y-3">
+                    <h3 class="text-lg font-bold text-gray-800">📊 Summary</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-blue-50 p-3 rounded-lg border-2 border-blue-200">
+                            <p class="text-xs text-blue-600 font-semibold">Average AQI</p>
+                            <p class="text-2xl font-bold text-blue-900" id="avg-aqi">--</p>
+                        </div>
+                        <div class="bg-red-50 p-3 rounded-lg border-2 border-red-200">
+                            <p class="text-xs text-red-600 font-semibold">Peak AQI</p>
+                            <p class="text-2xl font-bold text-red-900" id="peak-aqi">--</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Results Display -->
+            <div class="bg-white shadow-xl rounded-2xl p-6 lg:col-span-2">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+                    📈 Hourly Forecast
+                </h2>
+                
+                <div id="loading" class="hidden text-center p-12">
+                    <div class="inline-block animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-blue-600"></div>
+                    <p class="mt-4 text-blue-600 font-semibold text-lg">Simulating weather dynamics...</p>
+                </div>
+
+                <div id="result-display" class="hidden space-y-6">
+                    <!-- Hourly Forecast Grid -->
+                    <div id="forecast-grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 max-h-[500px] overflow-y-auto pr-2">
+                        <!-- Forecast cards will be inserted here -->
+                    </div>
+
+                    <!-- Comparison Chart -->
+                    <div class="bg-gray-50 p-6 rounded-xl border-2 border-gray-200">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+                            📊 AQI Trend Analysis
+                        </h3>
+                        <div class="chart-container">
+                            <canvas id="aqiChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="error-message" class="hidden p-4 text-red-800 bg-red-100 rounded-xl font-semibold border-2 border-red-300">
+                    ⚠️ Prediction Error. Please check your inputs and try again.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('predict-form');
+        const loading = document.getElementById('loading');
+        const resultDisplay = document.getElementById('result-display');
+        const errorMessage = document.getElementById('error-message');
+        const forecastGrid = document.getElementById('forecast-grid');
+        const summaryStats = document.getElementById('summary-stats');
+        const fetchWeatherBtn = document.getElementById('fetch-weather-btn');
+        
+        let aqiChart = null;
+        let currentMode = 'auto';
+        let fetchedWeatherData = null;
+        
+        // Color mapping for AQI levels
+        const colorMap = {
+            'green': { border: 'border-green-500', text: 'text-green-800', bg: 'bg-green-50', emoji: '😊' },
+            'yellow': { border: 'border-yellow-500', text: 'text-yellow-800', bg: 'bg-yellow-50', emoji: '😐' },
+            'orange': { border: 'border-orange-500', text: 'text-orange-800', bg: 'bg-orange-50', emoji: '😷' },
+            'red': { border: 'border-red-500', text: 'text-red-800', bg: 'bg-red-50', emoji: '😨' },
+            'purple': { border: 'border-purple-500', text: 'text-purple-800', bg: 'bg-purple-50', emoji: '😱' },
+            'maroon': { border: 'border-fuchsia-800', text: 'text-fuchsia-900', bg: 'bg-fuchsia-50', emoji: '☠️' },
+            'default': { border: 'border-gray-300', text: 'text-gray-900', bg: 'bg-white', emoji: '❓' }
+        };
+
+        function setMode(mode) {
+            currentMode = mode;
+            
+            const autoInputs = document.getElementById('auto-inputs');
+            const manualInputs = document.getElementById('manual-inputs');
+            const modeAuto = document.getElementById('mode-auto');
+            const modeManual = document.getElementById('mode-manual');
+            
+            if (mode === 'auto') {
+                autoInputs.classList.remove('hidden');
+                manualInputs.classList.add('hidden');
+                modeAuto.classList.remove('bg-gray-200', 'text-gray-700');
+                modeAuto.classList.add('bg-blue-600', 'text-white');
+                modeManual.classList.remove('bg-blue-600', 'text-white');
+                modeManual.classList.add('bg-gray-200', 'text-gray-700');
+            } else {
+                autoInputs.classList.add('hidden');
+                manualInputs.classList.remove('hidden');
+                modeManual.classList.remove('bg-gray-200', 'text-gray-700');
+                modeManual.classList.add('bg-blue-600', 'text-white');
+                modeAuto.classList.remove('bg-blue-600', 'text-white');
+                modeAuto.classList.add('bg-gray-200', 'text-gray-700');
+            }
+        }
+
+        // Fetch current weather
+        fetchWeatherBtn.addEventListener('click', async function() {
+            const zipCode = document.getElementById('zip_code').value;
+            
+            if (!zipCode || zipCode.length !== 5) {
+                alert('Please enter a valid 5-digit zip code');
+                return;
+            }
+            
+            fetchWeatherBtn.disabled = true;
+            fetchWeatherBtn.innerHTML = '⏳ Fetching...';
+            
+            try {
+                const response = await fetch('/api/weather/current', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zip_code: zipCode })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    fetchedWeatherData = data;
+                    
+                    // Display fetched conditions
+                    document.getElementById('display-aqi').textContent = data.air_quality.aqi || '--';
+                    document.getElementById('display-temp').textContent = data.weather.temperature || '--';
+                    document.getElementById('display-humidity').textContent = data.weather.humidity || '--';
+                    document.getElementById('display-wind').textContent = data.weather.wind_speed || '--';
+                    document.getElementById('display-pressure').textContent = data.weather.pressure || '--';
+                    document.getElementById('display-clouds').textContent = data.weather.cloud_cover || '--';
+                    
+                    document.getElementById('fetched-conditions').classList.remove('hidden');
+                    
+                    fetchWeatherBtn.innerHTML = '✅ Fetched!';
+                    setTimeout(() => {
+                        fetchWeatherBtn.innerHTML = '🔍 Fetch Current Conditions';
+                        fetchWeatherBtn.disabled = false;
+                    }, 2000);
+                } else {
+                    alert('Error: ' + data.error);
+                    fetchWeatherBtn.innerHTML = '🔍 Fetch Current Conditions';
+                    fetchWeatherBtn.disabled = false;
+                }
+            } catch (error) {
+                console.error('Error fetching weather:', error);
+                alert('Failed to fetch weather. Please try again.');
+                fetchWeatherBtn.innerHTML = '🔍 Fetch Current Conditions';
+                fetchWeatherBtn.disabled = false;
+            }
+        });
+
+        function getColorClasses(color) {
+            return colorMap[color] || colorMap['default'];
+        }
+
+        function createForecastCard(prediction) {
+            const risk = prediction.health_risk;
+            const colors = getColorClasses(risk.color);
+            const hourLabel = prediction.hour_offset === 1 ? '1 Hr' : `${prediction.hour_offset} Hrs`;
+            const weather = prediction.weather_conditions || {};
+            const weatherEmoji = prediction.weather_emoji || '🌤️';
+            
+            const card = document.createElement('div');
+            card.className = `forecast-card p-4 rounded-xl border-2 ${colors.border} ${colors.bg} shadow-md`;
+            
+            card.innerHTML = `
+                <div class="text-center space-y-2">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-gray-500">${hourLabel}</span>
+                        <span class="weather-emoji">${weatherEmoji}</span>
+                    </div>
+                    <p class="text-4xl font-extrabold ${colors.text}">${prediction.predicted_aqi}</p>
+                    <p class="text-xs font-bold ${colors.text} flex items-center justify-center gap-1">
+                        ${risk.emoji || ''} ${risk.level}
+                    </p>
+                    <div class="text-xs text-gray-600 space-y-1 pt-2 border-t border-gray-300">
+                        <p>🌡️ ${weather.temperature}°F</p>
+                        <p>💧 ${weather.humidity}% | 💨 ${weather.wind_speed}mph</p>
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+
+        function calculateSummary(predictions) {
+            const aqiValues = predictions.map(p => p.predicted_aqi);
+            const avgAqi = Math.round(aqiValues.reduce((a, b) => a + b, 0) / aqiValues.length);
+            const peakAqi = Math.max(...aqiValues);
+            
+            document.getElementById('avg-aqi').textContent = avgAqi;
+            document.getElementById('peak-aqi').textContent = peakAqi;
+        }
+
+        function createChart(predictions) {
+            const ctx = document.getElementById('aqiChart');
+            
+            if (aqiChart) {
+                aqiChart.destroy();
+            }
+            
+            const labels = predictions.map(p => `Hour ${p.hour_offset}`);
+            const predictedData = predictions.map(p => p.predicted_aqi);
+            const upperBounds = predictions.map(p => p.confidence_interval[1]);
+            const lowerBounds = predictions.map(p => p.confidence_interval[0]);
+            
+            aqiChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Predicted AQI',
+                            data: predictedData,
+                            borderColor: 'rgb(59, 130, 246)',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: 'Upper Confidence',
+                            data: upperBounds,
+                            borderColor: 'rgba(239, 68, 68, 0.5)',
+                            borderWidth: 1,
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Lower Confidence',
+                            data: lowerBounds,
+                            borderColor: 'rgba(34, 197, 94, 0.5)',
+                            borderWidth: 1,
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            fill: false,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'AQI Value',
+                                font: { weight: 'bold' }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Forecast Hour',
+                                font: { weight: 'bold' }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateResults(predictions) {
+            forecastGrid.innerHTML = '';
+            
+            predictions.forEach((prediction) => {
+                const card = createForecastCard(prediction);
+                forecastGrid.appendChild(card);
+            });
+            
+            calculateSummary(predictions);
+            createChart(predictions);
+            
+            loading.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            resultDisplay.classList.remove('hidden');
+            summaryStats.classList.remove('hidden');
+        }
+
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            loading.classList.remove('hidden');
+            resultDisplay.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            summaryStats.classList.add('hidden');
+
+            let formData = {
+                hours: parseInt(document.getElementById('forecast_hours').value)
+            };
+            
+            if (currentMode === 'auto') {
+                // Auto mode: send zip code
+                const zipCode = document.getElementById('zip_code').value;
+                if (!zipCode || zipCode.length !== 5) {
+                    alert('Please enter a valid 5-digit zip code');
+                    loading.classList.add('hidden');
+                    return;
+                }
+                formData.zip_code = zipCode;
+            } else {
+                // Manual mode: send all weather data
+                formData.aqi_lagged = parseFloat(document.getElementById('aqi_lagged').value);
+                formData.temperature = parseFloat(document.getElementById('temperature').value);
+                formData.humidity = parseFloat(document.getElementById('humidity').value);
+                formData.wind_speed = parseFloat(document.getElementById('wind_speed').value);
+                formData.pressure = parseFloat(document.getElementById('pressure').value);
+                formData.cloud_cover = parseFloat(document.getElementById('cloud_cover').value);
+            }
+            
+            try {
+                const response = await fetch('/api/predict/24hours', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.predictions) {
+                    updateResults(data.predictions);
+                } else if (data.error) {
+                    errorMessage.textContent = `Server Error: ${data.error}`;
+                    errorMessage.classList.remove('hidden');
+                    loading.classList.add('hidden');
+                } else {
+                    errorMessage.textContent = 'Received unexpected response from the server.';
+                    errorMessage.classList.remove('hidden');
+                    loading.classList.add('hidden');
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+                errorMessage.textContent = `Network Error: ${error.message}`;
+                errorMessage.classList.remove('hidden');
+                loading.classList.add('hidden');
+            }
+        });
+
+        // Initialize with auto mode
+        setMode('auto');
+    </script>
+</body>
+</html>
